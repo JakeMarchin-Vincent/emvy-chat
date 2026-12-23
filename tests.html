@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Offline chat tests</title>
+<h1>Offline chat tests</h1><pre id="results"></pre><div id="fixture" style="height:420px"></div>
+<script src="chat.js"></script>
+<script>
+const report = document.querySelector('#results');
+function check(condition,label) {
+  if (!condition) throw Error(label);
+  report.textContent += 'PASS: '+label+'\n';
+}
+(async () => {
+  const fixture = document.querySelector('#fixture');
+  const calls = [], receipts = new Map();
+  let release;
+  const chat = mountChat(fixture, { draft:'   ', onSend(request) {
+    calls.push(request);
+    if (!receipts.has(request.id)) receipts.set(request.id,'<b>hello</b>');
+    if (calls.length === 1) return new Promise((_,reject) => release = () => reject(Error('internal detail')));
+    if (calls.length === 2) throw Error('internal detail');
+    if (calls.length === 3) return ' ';
+    return receipts.get(request.id);
+  }});
+  const root = fixture.shadowRoot, get = s => root.querySelector(s);
+  const box = get('textarea'), retry = get('aside button'), send = get('form button');
+  const submit = () => get('form').requestSubmit();
+  const edit = text => {box.value = text; box.dispatchEvent(new Event('input'));};
+  const tick = () => new Promise(resolve => setTimeout(resolve,0));
+  submit();
+  check(send.disabled && !calls.length,'blank refused');
+  const text = '<img src=x>';
+  edit(text);
+  for (const flags of [{isComposing:true},{shiftKey:true},{repeat:true}])
+    box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',...flags}));
+  check(!calls.length,'composition, newline and held key do not send');
+  submit(); submit(); retry.click();
+  check(calls.length === 1 && send.disabled && retry.hidden && !chat.draft && get('[role=status]').textContent,'single flight and waiting');
+  check(!get('img') && get('p').textContent === text,'outbound text only');
+  edit('next draft'); release(); await tick(); submit();
+  check(!retry.hidden && !root.textContent.includes('internal detail') && calls.length === 1,'failure blocks new sends and hides exception');
+  retry.click(); await tick();
+  check(!retry.hidden && calls.length === 2,'synchronous failure recoverable');
+  retry.click(); await tick();
+  check(!retry.hidden && calls.length === 3,'empty reply not confirmed');
+  retry.click(); retry.click(); await tick();
+  check(calls.length === 4 && calls.every(c => c === calls[0]) && Object.isFrozen(calls[0]) && receipts.size === 1,'retries share one immutable request and receipt');
+  check(root.querySelectorAll('li').length === 2 && !get('b') && get('li:last-child p').textContent === '<b>hello</b>','one pair, plain reply');
+  check(chat.draft === 'next draft' && !send.disabled && retry.hidden,'new draft survives recovery');
+  edit(text); submit(); await tick();
+  check(receipts.size === 2 && calls[4].id !== calls[0].id,'intentional repeat gets a fresh ID');
+  report.textContent += 'DONE';
+})().catch(error => report.textContent += 'FAIL: '+error.message);
+</script></html>

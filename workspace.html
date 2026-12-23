@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>North Pier · Draft room</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e6ebe6;color:#163f35;font:16px/1.5 system-ui,sans-serif}main{max-width:1220px;margin:auto;padding:3vw}header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}h1,h2{font:normal 2.3rem Georgia;margin:.4em 0}h2{font-size:1.55rem}small{font-weight:bold;letter-spacing:.1em}article{display:grid;grid-template-columns:2fr 3fr;gap:18px;margin-top:22px}section{min-width:0;background:#fffefa;border-radius:16px;overflow:hidden;padding:22px}#chat{height:390px;margin:0 -16px}button,label{border:1px solid #9faeaa;border-radius:9px;padding:10px 14px;cursor:pointer;background:transparent;color:inherit;font:inherit}button:disabled{opacity:.5;cursor:default}#apply{background:#155345;color:white}textarea{width:100%;border:1px solid #d5dad1;border-radius:6px;resize:vertical;min-height:220px;padding:20px;margin:14px 0;font:1.15rem/1.7 Georgia;color:#182b24}output{display:block;margin-top:12px;font-size:.92rem}label:focus-within{outline:2px solid teal}input{width:1px;opacity:0}p{margin:6px 0}@media(max-width:740px){article{display:block}section{margin-bottom:14px;padding:16px}#chat{height:320px}h1{font-size:2rem}}
+</style><main><header><h1>North Pier / Draft room</h1><small>OFFLINE EXERCISE</small></header>
+<p>Friday requested. No date approved. Can you spot the promise in the draft?</p>
+<article><section><small>01 / REVIEW</small><h2>Check the wording</h2><p>Type “check” for a fixed rule check. No AI or network connection.</p><div id="chat"></div></section>
+<section><small>02 / EDIT</small><h2>Customer reply</h2><p>Fictional details only. Nothing is sent.</p><textarea id="paper" aria-label="Customer reply">Your Friday appointment is confirmed.</textarea><nav><button id="apply" disabled>Use suggestion</button><button id="undo" disabled>Undo change</button><button id="save">Save text</button><label>Open text<input type="file" accept=".txt,text/plain" id="file"></label></nav><output id="note">Save a file before closing. Only the draft is saved.</output></section></article></main>
+<script src="chat.js"></script><script>
+const el=id=>document.getElementById(id), paper=el('paper'), apply=el('apply'), undo=el('undo'), note=el('note');
+let before=null, proposal=null;
+function invalidate(){proposal=null;apply.disabled=true}
+function change(value){before=paper.value;paper.value=value;invalidate();undo.disabled=false;note.textContent='Draft changed. Save to keep it.'}
+paper.oninput=()=>{invalidate();undo.disabled=true;note.textContent='Edited. Run check again or save the draft.'};
+mountChat(el('chat'),{peer:'Booking check',messages:[{text:'I check for the specific phrase “is confirmed”. You decide whether to use my rewrite.'}],onSend({text}){
+ if(text.trim().toLowerCase()!=='check')return 'Type check to inspect the draft on this page.';
+ invalidate();if(!/\bis confirmed\b/i.test(paper.value))return 'No “is confirmed” found. Check other promises yourself.';
+ proposal=paper.value.replace(/\bis confirmed\b/gi,'has been requested but still needs approval');apply.disabled=false;return 'Friday was requested, not promised. Suggested draft: '+proposal;
+}});
+apply.onclick=()=>{if(proposal!==null)change(proposal)};undo.onclick=()=>{paper.value=before;undo.disabled=true;invalidate();note.textContent='Previous draft restored.'};
+el('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([paper.value],{type:'text/plain'}));a.download='north-pier.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);note.textContent='Download requested. Check your downloads.'};
+el('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>100000||!f.name.toLowerCase().endsWith('.txt')){note.textContent='Choose a .txt file up to 100 KB.';return}const prior=paper.value;try{const next=await f.text();if(paper.value===prior)change(next);else note.textContent='Draft changed while opening. Try again.'}catch{note.textContent='Could not open this file.'}};
+</script></html>

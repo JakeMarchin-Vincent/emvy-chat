@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Harbour walk · Offline chat demo</title>
+<style>
+body {margin:0; background:#e2ebe5; color:#193d34; font:1rem/1.4 system-ui,sans-serif; display:grid;place-items:center;min-height:100vh;min-height:100dvh}
+main {width:min(100vw,42rem); height:min(100vh,46rem);height:min(100dvh,46rem);min-height:28rem; display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#fffefa; border-radius:22px; overflow:hidden;box-shadow:0 12px 50px #234d3920}
+header {border-bottom:1px solid #d6ddd8; padding:1rem 1.25rem}
+h1 {margin:0; font: bold 1.65rem Georgia,serif}
+small {font-size:.875rem;color:#465a54}
+label {display:flex;align-items:center;gap:.55rem;padding:.25rem 1rem .6rem;min-height:48px;cursor:pointer;font-size:.9rem}
+input {width:20px;height:20px;accent-color:#155345}
+@media(max-width:42rem){main{border-radius:0}}
+</style>
+<main>
+<header><h1>Harbour walk</h1><small>Offline demo · Fictional chat with Kit</small></header>
+<div id="chat"></div>
+<label><input type="checkbox" id="lose">Simulate a lost reply on the next send</label>
+</main>
+<script src="chat.js"></script>
+<script>
+const replies = new Map();
+const lose = document.querySelector('#lose');
+mountChat(document.querySelector('#chat'), {
+  peer:'Kit',
+  messages:[
+    {text:'The tide will be out by six. Fancy a walk to the lighthouse?'},
+    {mine:true,text:'Yes! Where should we meet?'},
+    {text:'By the blue boat shed. I’ll bring the binoculars.'}
+  ],
+  async onSend({id,text}) {
+    const drop = lose.checked;
+    lose.checked = false;
+    if (!replies.has(id)) {
+      const answer = /time|when/i.test(text) ? 'How about a quarter to six?' :
+        /bring|pack/i.test(text) ? 'A jacket would be handy. It gets windy on the pier.' :
+        'Got it. See you by the water!';
+      replies.set(id, answer);
+    }
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    if (drop) throw new Error();
+    return replies.get(id);
+  }
+});
+</script></html>
